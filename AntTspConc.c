@@ -3,8 +3,37 @@
 #include <math.h>
 #include <string.h>
 #include <time.h>
+#include <pthread.h>
 
 #include "Ant.h"
+
+// Parametros que recibe cada hilo: id y hormigas que le corresponden
+typedef struct {
+    int id;
+    int inicio;     //Primera hormiga
+    int fin;        // Ultima hormiga. Formato [inicio, fin)
+} TParamHilo;
+// Repartimos las hormigas entre los hilos de forma que quede equilibrado. Para hacerlo dividimos de forma entera y
+// Calculamos el residuo. Como este no puede ser mayor que el numero de hilos, sumaremos 1 a los primeros hilos hasta
+// Quedarnos sin residuo.
+void RepartirHormigas(TParamHilo *parametros, int nHilos, int nHormigas){
+    int base = nHormigas / nHilos;
+    int residuo = nHormigas % nHilos;
+    int siguiente = 0;
+
+    for( int hilo = 0; hilo < nHilos; hilo++){
+        int hormigasHilo = base;    // Adjudicamos la division entera por defecto.
+        if ( hilo < residuo ){        // Si el hilo es menor que el residuo le toca +1.
+            hormigasHilo++;
+        }
+
+        parametros[hilo].id = hilo;         // Guardamos el id del hilo.
+        parametros[hilo].inicio = siguiente;    // Guardamos el inicio.
+        parametros[hilo].fin = siguiente + hormigasHilo;    // Definimos el final como inicio + las hormigas que le toquen a este hilo.
+        siguiente = parametros[hilo].fin;       // Actualizamos el inicio del siguiente hilo, colocandolo en nuestro actual final.
+                                                // Esto porque hilo0 [inicio0, fin0), entonces hilo1 tiene que coger [fin0=incio1, fin1).
+    }
+}
 
 // Prototipos Funciones:
 
@@ -70,6 +99,22 @@ int main(int argc, char **argv)
         fprintf(stderr,"[Main] Error reserva memoria vector hormigas.\n");
         exit(5);
     }
+
+    // Ajustamos numero de hilos: minimo 1 y max 1 por hormiga
+    if (NThreads > NHormigas){ NThreads = NHormigas; }
+    if (NThreads < 1 ){ NThreads = 1; }
+
+    // Repartir hormigas entre hilos
+    TParamHilo *Parametros = malloc(sizeof(TParamHilo)*NThreads);
+    if ( Parametros==NULL ){
+        fprintf(stderr, "MAIN: Error en la reserva de memoria para los parametros de los hilos.\n");
+        exit(5);        // No hay memoria para guardar los parametros de las hormigas.
+    }
+    RepartirHormigas(Parametros, NThreads, NHormigas);
+
+    // DEBUG: mostrar qué hormigas le tocan a cada hilo
+    for (int hilo=0; hilo<NThreads; hilo++)
+        printf("Hilo %d: hormigas de %d a %d\n", Parametros[hilo].id, Parametros[hilo].inicio, Parametros[hilo].fin-1);
 
     //double inicio = clock();
     clock_gettime(CLOCK_MONOTONIC, &inicio);

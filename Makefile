@@ -20,11 +20,11 @@ else	#assume Linux/Unix
 	DEL = rm
 endif
 
-all:	AntTspSec$(EXE)
+all:	AntTspConc$(EXE)
 
-OBJ = AntTspSec.o Ant.o Tsp.o
+OBJ = AntTspConc.o Ant.o Tsp.o
 
-AntTspSec$(EXE):	$(OBJ)
+AntTspConc$(EXE):	$(OBJ)
 		$(LD) $(OBJ) $(LIBS) $(LDFLAGS) $@
 
 %.o: 	%.c %.h
@@ -32,4 +32,4 @@ AntTspSec$(EXE):	$(OBJ)
 
 clean:
 		$(DEL) *.o
-		$(DEL) AntTspSec$(EXE)
+		$(DEL) AntTspConc$(EXE)
