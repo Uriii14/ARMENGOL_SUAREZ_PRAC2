@@ -4,7 +4,7 @@ CFLAGS = -g -O3 -pg -Wall -pedantic -c
 LDFLAGS = -O3 -pg -o
 
 # libraries
-LIBS = -L. -lm
+LIBS = -L. -lm -pthread
 INCLUDES = -I.
 
 # Treat NT and non-NT windows the same
