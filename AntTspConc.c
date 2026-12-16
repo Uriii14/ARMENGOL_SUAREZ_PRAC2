@@ -4,6 +4,7 @@
 #include <string.h>
 #include <time.h>
 #include <pthread.h>
+#include <unistd.h>
 
 #include "Ant.h"
 
@@ -13,6 +14,7 @@ typedef struct {
     int inicio;     //Primera hormiga
     int fin;        // Ultima hormiga. Formato [inicio, fin)
 } TParamHilo;
+
 // Repartimos las hormigas entre los hilos de forma que quede equilibrado. Para hacerlo dividimos de forma entera y
 // Calculamos el residuo. Como este no puede ser mayor que el numero de hilos, sumaremos 1 a los primeros hilos hasta
 // Quedarnos sin residuo.
@@ -34,6 +36,15 @@ void RepartirHormigas(TParamHilo *parametros, int nHilos, int nHormigas){
                                                 // Esto porque hilo0 [inicio0, fin0), entonces hilo1 tiene que coger [fin0=incio1, fin1).
     }
 }
+
+// Funcion que ejecuta cada hilo, que recibe un puntero a su TParamHilo.
+void *FuncionHilo(void *arg){                   // Para crear pthreads necesitamos un puntero generico
+    TParamHilo *param = (TParamHilo *) arg;     // Aqui lo convertimos a un TParamHilo otra vez.
+    
+    printf("Soy hilo %d y tengo las hormigas de %d a %d.\n", param->id, param->inicio, param->fin-1);
+    return NULL;
+}
+
 
 // Prototipos Funciones:
 
@@ -115,6 +126,36 @@ int main(int argc, char **argv)
     // DEBUG: mostrar qué hormigas le tocan a cada hilo
     for (int hilo=0; hilo<NThreads; hilo++)
         printf("Hilo %d: hormigas de %d a %d\n", Parametros[hilo].id, Parametros[hilo].inicio, Parametros[hilo].fin-1);
+
+    // CREACION HILOS
+    // Reservamos memoria para los id de los hilos (thread ids)
+    pthread_t *Tids = malloc(sizeof(pthread_t)*NThreads);
+    if( Tids == NULL) {
+        fprintf(stderr, "MAIN: Error en la reserva de memoria para los ThreadIDs.\n");
+        exit(5);
+    }
+    // Creacion de los hilos
+    for( int hilo = 0; hilo < NThreads; hilo++){
+        // phtrad_create( donde guardamos el identificador del hilo (Tids), 
+        //                atributos por defecto,
+        //                funcion a ejecutar,
+        //                que le pasamos (Parametros[hilo], cada uno recibe el suyo para que no se pisen)).
+        if( pthread_create(&Tids[hilo], NULL, FuncionHilo, &Parametros[hilo]) != 0){
+            fprintf(stderr, "MAIN: Error al crear el hilo %d.\n", hilo);
+            // Cancelamos los hilos que ya se habian creado.
+            for (int i=0; i<hilo; i++)
+                pthread_cancel(Tids[i]);
+            exit(6);    // Retornaremos exit 6 si hay error en crear hilos.
+        }
+    }
+    // Si estamos aqui es que no ha habido problema. Esperamos a que esten todos (join).
+    for( int hilo = 0; hilo < NThreads; hilo++){
+        if( pthread_join(Tids[hilo], NULL) != 0){
+            fprintf(stderr, "MAIN: Error al esperar al hilo %d.\n", hilo);
+            exit(7);    // Retornaremos exit 7 si hay error en esperar hilos.
+        }
+    }
+
 
     //double inicio = clock();
     clock_gettime(CLOCK_MONOTONIC, &inicio);
