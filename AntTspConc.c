@@ -1,3 +1,11 @@
+/* ---------------------------------------------------------------
+Práctica 2.
+Código fuente: AntTspSec.zip
+Grau Informàtica
+49382722C Oriol Armengol Capdevila.
+48056595G Pol Suárez Giménez.
+--------------------------------------------------------------- */
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>

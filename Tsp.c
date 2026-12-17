@@ -1,6 +1,10 @@
-//
-// Created by Fernando Cores Prado on 22/07/2026.
-//
+/* ---------------------------------------------------------------
+Práctica 2.
+Código fuente: AntTspSec.zip
+Grau Informàtica
+49382722C Oriol Armengol Capdevila.
+48056595G Pol Suárez Giménez.
+--------------------------------------------------------------- */
 
 #include <stdlib.h>
 #include <stdio.h>
