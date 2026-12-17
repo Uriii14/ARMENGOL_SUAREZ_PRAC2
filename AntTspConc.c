@@ -24,7 +24,7 @@ int NThreads = 1;
 pthread_mutex_t MutexMejor = PTHREAD_MUTEX_INITIALIZER;
 // Barreras entre fases. Para todos los hilos y el main.
 pthread_barrier_t BarreraConstruido;
-pthread_barrier_t BarreraDeposito;
+pthread_barrier_t BarreraEvaporacion;
 
 // Parametros que recibe cada hilo: id y hormigas que le corresponden
 typedef struct {
@@ -92,7 +92,7 @@ void *FuncionHilo(void *arg){                   // Para crear pthreads necesitam
         }
 
         pthread_barrier_wait(&BarreraConstruido);   // Avisamos de que hemos construido todo
-        pthread_barrier_wait(&BarreraDeposito);    // Esperamos a que el main actualice las feromonas
+        pthread_barrier_wait(&BarreraEvaporacion);    // Esperamos a que el main actualice las feromonas
     }
     return NULL;
 }
@@ -186,7 +186,7 @@ int main(int argc, char **argv)
     // Preparamos todo ANTES de crear los hilos.
     MejorHormiga.Longitud = 1e30;
     if( pthread_barrier_init(&BarreraConstruido, NULL, NThreads+1) != 0 ||
-        pthread_barrier_init(&BarreraDeposito, NULL, NThreads+1) != 0){
+        pthread_barrier_init(&BarreraEvaporacion, NULL, NThreads+1) != 0){
         fprintf(stderr, "MAIN: Error al inicializar las barreras.\n");
         exit(8);
     }
@@ -229,7 +229,7 @@ int main(int argc, char **argv)
             //MostrarHormiga(&MejorHormiga);
         }
 
-        pthread_barrier_wait(&BarreraDeposito);    // Todos los hilos han terminado, listos para la siguiente.
+        pthread_barrier_wait(&BarreraEvaporacion);    // Todos los hilos han terminado, listos para la siguiente.
     }
 
     // Esperamos a que esten todos (join).
