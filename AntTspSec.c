@@ -57,7 +57,8 @@ int main(int argc, char **argv)
     }
 
     //srand(time(NULL));
-    srand(5);
+    srand(DSEMILLA);
+    unsigned int semilla = DSEMILLA;
 
     if (CiudadesFileName==NULL)
         Inicializar_Ciudades_Random();
@@ -86,7 +87,7 @@ int main(int argc, char **argv)
             memset(&(Hormigas[k]),0,sizeof(TAnt));
 
             // Se genera la solución de la hormiga
-            CrearSolucion(&(Hormigas[k]));
+            CrearSolucion(&(Hormigas[k]), &semilla);
 
             // Se actualiza la mejor solución.
             if(Hormigas[k].Longitud < MejorHormiga.Longitud) {

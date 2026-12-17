@@ -19,7 +19,7 @@ int NHormigas=DN_HORMIGAS, Iteracion;
     2. Va seleccionando ciudades.
     3. Calcula la longitud final.
 */
-void CrearSolucion(PtrAnt ant)
+void CrearSolucion(PtrAnt ant, unsigned int *semilla)
 {
     for(int i=0; i < NCiudades; i++)
         ant->Visitado[i] = 0;
@@ -37,7 +37,7 @@ void CrearSolucion(PtrAnt ant)
 
     for(int step=1; step < NCiudades; step++)
     {
-        int next = EscogerSiguienteCiudad(ant, current);
+        int next = EscogerSiguienteCiudad(ant, current, semilla);
 
         ant->Camino[step] = next;
         ant->Visitado[next] = 1;
@@ -56,14 +56,14 @@ void CrearSolucion(PtrAnt ant)
    donde:  τ = feromona, η = 1/distancia
 */
 
-int EscogerSiguienteCiudad(PtrAnt ant, int current)
+int EscogerSiguienteCiudad(PtrAnt ant, int current, unsigned int *semilla)
 {
     double probabilities[DMAX_CIUDADES];
     double total = 0.0;
 
     // Implementación la exploración ε-greedy. A la hora de escoger la siguiente ciudad existe una probabilidad de DProbAletoria
     // de seleccionarla aleatoriamente.
-    if (random_double()<DProbAletoria)
+    if (random_double(semilla)<DProbAletoria)
         return SeleccionarCiudadNoVisitadaMasCercana(ant,current);
 
     // Calculamos probabilidades selección
@@ -91,7 +91,7 @@ int EscogerSiguienteCiudad(PtrAnt ant, int current)
     }
 
     // Seleccionamos ciudad en función de la probabilidad calculada y el metodo de la ruleta.
-    double r = (random_double()+1e-40) * total;
+    double r = (random_double(semilla)+1e-40) * total;
     double cumulative = 0.0;
 
     for(int j=0; j<NCiudades; j++)
@@ -108,7 +108,7 @@ int EscogerSiguienteCiudad(PtrAnt ant, int current)
 
 
 /* Seleccionar ciudad aleatoriamente */
-int SeleccionarAleatoriamenteCiudadNoVisitada(PtrAnt ant)
+int SeleccionarAleatoriamenteCiudadNoVisitada(PtrAnt ant, unsigned int *semilla)
 {
     int candidatos[NCiudades];
     int count = 0;
@@ -122,7 +122,7 @@ int SeleccionarAleatoriamenteCiudadNoVisitada(PtrAnt ant)
     if(count == 0)
         return -1;
 
-    return candidatos[rand() % count];
+    return candidatos[rand_r(semilla) % count];
 }
 
 

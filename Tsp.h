@@ -20,7 +20,7 @@ void Inicializar_Ciudades_Fichero(char *fic_ciudades);
 void LeerMatriz (char* fic_ciudades);
 void Inicializar_Ciudades_Random(void);
 int random_int(int begin, int end);
-double random_double(void);
+double random_double(unsigned int *semilla);
 // Gestión memoria.
 double** ReservarMatriz(unsigned int ciudades);
 void LiberarMatrizDistancias(double** m);

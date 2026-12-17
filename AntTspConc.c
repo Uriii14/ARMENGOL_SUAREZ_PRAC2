@@ -13,6 +13,7 @@ typedef struct {
     int id;
     int inicio;     //Primera hormiga
     int fin;        // Ultima hormiga. Formato [inicio, fin)
+    unsigned int semilla;   // Semilla del hilo
 } TParamHilo;
 
 // Repartimos las hormigas entre los hilos de forma que quede equilibrado. Para hacerlo dividimos de forma entera y
@@ -30,10 +31,12 @@ void RepartirHormigas(TParamHilo *parametros, int nHilos, int nHormigas){
         }
 
         parametros[hilo].id = hilo;         // Guardamos el id del hilo.
+        parametros[hilo].semilla = DSEMILLA + hilo;     // Cada hilo empieza con una semilla distinta.
         parametros[hilo].inicio = siguiente;    // Guardamos el inicio.
         parametros[hilo].fin = siguiente + hormigasHilo;    // Definimos el final como inicio + las hormigas que le toquen a este hilo.
         siguiente = parametros[hilo].fin;       // Actualizamos el inicio del siguiente hilo, colocandolo en nuestro actual final.
                                                 // Esto porque hilo0 [inicio0, fin0), entonces hilo1 tiene que coger [fin0=incio1, fin1).
+        
     }
 }
 
@@ -97,7 +100,8 @@ int main(int argc, char **argv)
     }
 
     //srand(time(NULL));
-    srand(5);
+    srand(DSEMILLA);
+    unsigned int semilla = DSEMILLA;
 
     if (CiudadesFileName==NULL)
         Inicializar_Ciudades_Random();
@@ -178,7 +182,7 @@ int main(int argc, char **argv)
 
             // B. Construir ruta de la hormiga. Hay concurrencia, porque puede haber varias hormigas que quieran ir por la misma arista
             // Pero las feromonas solo se leen aquí, así que no hay peligro.
-            CrearSolucion(&(Hormigas[k]));
+            CrearSolucion(&(Hormigas[k]), &semilla);
 
             // C. Se actualiza la mejor solución. Hay peligro, todas los hilos escriben sobre MejorHormiga.
             // Usaremos Mutex, que actualizara de 1 en 1.

@@ -20,6 +20,8 @@
 #define DEVAPORATION   0.5
 #define DQ             100.0
 
+#define DSEMILLA 5    // Semilla base de los numeros aleatorios
+
 #define DProbAletoria   0.25
 #define DTAU_MIN        0.1
 #define DTAU_MAX        10.0
@@ -41,10 +43,10 @@ extern PtrAnt Hormigas;
 extern int NHormigas, Iteracion;
 
 // Prototipos Funciones.
-void CrearSolucion(PtrAnt ant);
-int EscogerSiguienteCiudad(PtrAnt ant, int current);
+void CrearSolucion(PtrAnt ant, unsigned int *semilla);
+int EscogerSiguienteCiudad(PtrAnt ant, int current, unsigned int *semilla);
 int EscogerSiguienteCiudad2(PtrAnt ant, int current);
-int SeleccionarAleatoriamenteCiudadNoVisitada(PtrAnt ant);
+int SeleccionarAleatoriamenteCiudadNoVisitada(PtrAnt ant, unsigned int *semilla);
 int SeleccionarCiudadNoVisitadaMasCercana(PtrAnt ant, int current);
 void EvaporarFeromonas(void);
 void DepositarFeromonas(void);

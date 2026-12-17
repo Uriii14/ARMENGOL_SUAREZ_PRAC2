@@ -95,8 +95,8 @@ int random_int(int begin, int end) {
 }
 
 /* Devuelve un número real en el intervalo [0,1]. */
-double random_double(void) {
-    return (double)rand() / RAND_MAX;
+double random_double(unsigned int *semilla) {
+    return (double)rand_r(semilla) / RAND_MAX;
 }
 
 
