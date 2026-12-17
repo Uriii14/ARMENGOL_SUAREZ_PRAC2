@@ -4,9 +4,19 @@
 #include <string.h>
 #include <time.h>
 #include <pthread.h>
-#include <unistd.h>
 
 #include "Ant.h"
+
+// Variables globales compartidas por los hilos
+TAnt MejorHormiga;
+int NIteraciones = DN_ITERACIONES;
+int NThreads = 1;
+
+// Protección de MejorHormiga (etapa C)
+pthread_mutex_t MutexMejor = PTHREAD_MUTEX_INITIALIZER;
+// Barreras entre fases. Para todos los hilos y el main.
+pthread_barrier_t BarreraConstruido;
+pthread_barrier_t BarreraIteracion;
 
 // Parametros que recibe cada hilo: id y hormigas que le corresponden
 typedef struct {
@@ -43,20 +53,48 @@ void RepartirHormigas(TParamHilo *parametros, int nHilos, int nHormigas){
 // Funcion que ejecuta cada hilo, que recibe un puntero a su TParamHilo.
 void *FuncionHilo(void *arg){                   // Para crear pthreads necesitamos un puntero generico
     TParamHilo *param = (TParamHilo *) arg;     // Aqui lo convertimos a un TParamHilo otra vez.
+    unsigned int semilla_hilo = param->semilla;  // Copia local para que cada hilo modifique la suya
     
-    printf("Soy hilo %d y tengo las hormigas de %d a %d.\n", param->id, param->inicio, param->fin-1);
+    // Se procesan todas las hormigas en cada iteración.
+    // Para que se cumplan las condiciones de no peligro que exponemos deben respetarse los procesos.
+    // Aquí es donde usamos las variables de condicion, para crear las siguientes barreras entre procesos:
+    // Que no se deposite hasta que todos hayan construido (B-E).
+    // Que no se evapore hasta que todos hayan dipositado (E-D).
+    // Que no se empieze otra vez hasta que se haya evaporado (D-A').
+    for(int iter=1; iter <= NIteraciones; iter++){
+        for(int k = param->inicio; k<param->fin; k++){
+    
+            // A. Reiniciar Hormiga. Varios hilos a la vez, pero cada hilo toca la suya, no hay peligro de concurrencia.
+            memset(&(Hormigas[k]),0,sizeof(TAnt));
+
+            // B. Construir ruta de la hormiga. Hay concurrencia, porque puede haber varias hormigas que quieran ir por la misma arista
+            // Pero las feromonas solo se leen aquí, así que no hay peligro.
+            CrearSolucion(&(Hormigas[k]), &semilla_hilo);
+
+            // C. Se actualiza la mejor solución. Hay peligro, todas los hilos escriben sobre MejorHormiga.
+            // Usaremos Mutex, que actualizara de 1 en 1.
+            pthread_mutex_lock(&MutexMejor);    // Activamos Mutex
+            if(Hormigas[k].Longitud < MejorHormiga.Longitud) {
+                memcpy(&MejorHormiga,&(Hormigas[k]),sizeof(TAnt));
+                printf("\nIter %d Mejor -> ",iter);
+                MostrarHormiga(&MejorHormiga);
+                printf("\n");
+            }
+            pthread_mutex_unlock(&MutexMejor);  // Desactivamos
+        }
+
+        pthread_barrier_wait(&BarreraConstruido);   // Avisamos de que hemos construido todo
+        pthread_barrier_wait(&BarreraIteracion);    // Esperamos a que el main actualice las feromonas
+    }
     return NULL;
 }
-
 
 // Prototipos Funciones:
 
 int main(int argc, char **argv)
 {
     char *CiudadesFileName=NULL, *SolucionFileName=NULL;
-    int NIteraciones=DN_ITERACIONES, NThreads=1;
     int par;
-    TAnt MejorHormiga;
     struct timespec inicio, fin;
 
     // Procesar argumentos
@@ -101,7 +139,6 @@ int main(int argc, char **argv)
 
     //srand(time(NULL));
     srand(DSEMILLA);
-    unsigned int semilla = DSEMILLA;
 
     if (CiudadesFileName==NULL)
         Inicializar_Ciudades_Random();
@@ -138,6 +175,17 @@ int main(int argc, char **argv)
         fprintf(stderr, "MAIN: Error en la reserva de memoria para los ThreadIDs.\n");
         exit(5);
     }
+    // Preparamos todo ANTES de crear los hilos.
+    MejorHormiga.Longitud = 1e30;
+    if( pthread_barrier_init(&BarreraConstruido, NULL, NThreads+1) != 0 ||
+        pthread_barrier_init(&BarreraIteracion, NULL, NThreads+1) != 0){
+        fprintf(stderr, "MAIN: Error al inicializar las barreras.\n");
+        exit(8);
+    }
+
+    //double inicio = clock();
+    clock_gettime(CLOCK_MONOTONIC, &inicio);
+
     // Creacion de los hilos
     for( int hilo = 0; hilo < NThreads; hilo++){
         // phtrad_create( donde guardamos el identificador del hilo (Tids), 
@@ -152,49 +200,16 @@ int main(int argc, char **argv)
             exit(6);    // Retornaremos exit 6 si hay error en crear hilos.
         }
     }
-    // Si estamos aqui es que no ha habido problema. Esperamos a que esten todos (join).
-    for( int hilo = 0; hilo < NThreads; hilo++){
-        if( pthread_join(Tids[hilo], NULL) != 0){
-            fprintf(stderr, "MAIN: Error al esperar al hilo %d.\n", hilo);
-            exit(7);    // Retornaremos exit 7 si hay error en esperar hilos.
-        }
-    }
 
-
-    //double inicio = clock();
-    clock_gettime(CLOCK_MONOTONIC, &inicio);
-
-    MejorHormiga.Longitud = 1e30;
 
     /* Bucle principal del algoritmo. Que ejecuta N Iteraciones. */
     for(Iteracion=1; Iteracion<=NIteraciones; Iteracion++)
     {
-        // Se procesan todas las hormigas en cada iteración.
-        // Para que se cumplan las condiciones de no peligro que exponemos deben respetarse los procesos.
-        // Aquí es donde usamos las variables de condicion, para crear las siguientes barreras entre procesos:
-        // Que no se deposite hasta que todos hayan construido (B-E).
-        // Que no se evapore hasta que todos hayan dipositado (E-D).
-        // Que no se empieze otra vez hasta que se haya evaporado (D-A').
-        for(int k=0; k<NHormigas; k++)
-        {
-            // A. Reiniciar Hormiga. Varios hilos a la vez, pero cada hilo toca la suya, no hay peligro de concurrencia.
-            memset(&(Hormigas[k]),0,sizeof(TAnt));
+        // Sacamos el bucle que reinicia, construye y actualiza la mejor solución, pasa a FuncionHilo
+        // Lo cambiamos por la barrera
+        pthread_barrier_wait(&BarreraConstruido);   // Esperamos a todos construidos.
 
-            // B. Construir ruta de la hormiga. Hay concurrencia, porque puede haber varias hormigas que quieran ir por la misma arista
-            // Pero las feromonas solo se leen aquí, así que no hay peligro.
-            CrearSolucion(&(Hormigas[k]), &semilla);
-
-            // C. Se actualiza la mejor solución. Hay peligro, todas los hilos escriben sobre MejorHormiga.
-            // Usaremos Mutex, que actualizara de 1 en 1.
-            if(Hormigas[k].Longitud < MejorHormiga.Longitud) {
-                memcpy(&MejorHormiga,&(Hormigas[k]),sizeof(TAnt));
-                printf("\nIter %d Mejor -> ",Iteracion);
-                MostrarHormiga(&MejorHormiga);
-                printf("\n");
-            }
-        }
-
-        // D. Se evaporan las feromonas. Lo gestiona un solo hilo, no hay peligro
+        // D. Se evaporan las feromonas. Lo gestiona un solo hilo, no hay peligro.
         EvaporarFeromonas();
 
         // E. Se depositan nuevas feromonas asociadas con los nuevos caminos/soluciones.
@@ -204,6 +219,16 @@ int main(int argc, char **argv)
         if(Iteracion % 100 == 0 || Iteracion == 1) {
             printf("\rIter %d Mejor Camino ==>  %.1f.                                                                                   ",Iteracion, MejorHormiga.Longitud);
             //MostrarHormiga(&MejorHormiga);
+        }
+
+        pthread_barrier_wait(&BarreraIteracion);    // Todos los hilos han terminado, listos para la siguiente.
+    }
+
+    // Esperamos a que esten todos (join).
+    for( int hilo = 0; hilo < NThreads; hilo++){
+        if( pthread_join(Tids[hilo], NULL) != 0){
+            fprintf(stderr, "MAIN: Error al esperar al hilo %d.\n", hilo);
+            exit(7);    // Retornaremos exit 7 si hay error en esperar hilos.
         }
     }
 

@@ -4,10 +4,11 @@
 
 #include <stdlib.h>
 #include <math.h>
+#include <stdio.h>
 
 #include "Ant.h"
 
-#include <stdio.h>
+
 
 // Variables globales
 PtrAnt Hormigas=NULL;
