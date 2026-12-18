@@ -24,9 +24,13 @@ int NThreads = 1;
 pthread_mutex_t MutexMejor = PTHREAD_MUTEX_INITIALIZER;
 // Protección de la modificacion resultante del Depósito de feromonas
 pthread_mutex_t MutexFeromonas = PTHREAD_MUTEX_INITIALIZER;
-// Barreras entre fases. Para todos los hilos y el main.
-pthread_barrier_t BarreraConstruido;
+// Barreras entre fases. Interactuan los hilos y el main, pasan a variables de condicion.
+// pthread_barrier_t BarreraConstruido; PASA A SER:
+int HilosConstruidos = 0;   // Contador de hilos que ya han terminado de construir.
+pthread_mutex_t MutexConstruido = PTHREAD_MUTEX_INITIALIZER;    // Mutex para modificar la variable de condicion.
+pthread_cond_t CondConstruido = PTHREAD_COND_INITIALIZER;       // Variable de condicion.
 pthread_barrier_t BarreraEvaporacion;
+// Barrera entre fases, solo interactuan hilos, seguirá siendo barrera.
 pthread_barrier_t BarreraDeposito;
 
 // Parametros que recibe cada hilo: id y hormigas que le corresponden
@@ -94,7 +98,15 @@ void *FuncionHilo(void *arg){                   // Para crear pthreads necesitam
             pthread_mutex_unlock(&MutexMejor);  // Desactivamos
         }
 
-        pthread_barrier_wait(&BarreraConstruido);   // Avisamos de que hemos construido todo
+        // pthread_barrier_wait(&BarreraConstruido);   // Avisamos de que hemos construido todo.
+        // Ahora con variable de condición.
+        pthread_mutex_lock(&MutexConstruido);
+        HilosConstruidos++;
+        if(HilosConstruidos == NThreads){   // Si eres el último hilo que queda, avisas al main
+            pthread_cond_signal(&CondConstruido);
+        }
+        pthread_mutex_unlock(&MutexConstruido);
+
         pthread_barrier_wait(&BarreraEvaporacion);    // Esperamos a que el main actualice las feromonas
 
         // E. Se depositan nuevas feromonas asociadas con los nuevos caminos/soluciones.
@@ -197,7 +209,8 @@ int main(int argc, char **argv)
     }
     // Preparamos todo ANTES de crear los hilos.
     MejorHormiga.Longitud = 1e30;
-    if( pthread_barrier_init(&BarreraConstruido, NULL, NThreads+1) != 0 ||
+    if( 
+        // pthread_barrier_init(&BarreraConstruido, NULL, NThreads+1) != 0 ||      AHORA ES VARIABLE DE CONDICION.
         pthread_barrier_init(&BarreraEvaporacion, NULL, NThreads+1) != 0 ||
         pthread_barrier_init(&BarreraDeposito, NULL, NThreads) != 0){       // Inicializada en NThreads ya que el main no participa.
         fprintf(stderr, "MAIN: Error al inicializar las barreras.\n");
@@ -228,7 +241,17 @@ int main(int argc, char **argv)
     {
         // Sacamos el bucle que reinicia, construye y actualiza la mejor solución, pasa a FuncionHilo
         // Lo cambiamos por la barrera
-        pthread_barrier_wait(&BarreraConstruido);   // Esperamos a todos construidos.
+
+        // pthread_barrier_wait(&BarreraConstruido);   // Esperamos a todos construidos.
+        // Ahora con variable de condicion:
+        pthread_mutex_lock(&MutexConstruido);
+        while(HilosConstruidos < NThreads){
+            // Duerme esperando CondConstruido y liberando MutexConstruido para que los hilos puedan usarlo, porque lo tiene él de inicio.
+            pthread_cond_wait(&CondConstruido, &MutexConstruido);   
+        }
+        HilosConstruidos = 0;       // Reiniciamos para la siguiente iteracion.
+        pthread_mutex_unlock(&MutexConstruido);
+
 
         // D. Se evaporan las feromonas. Lo gestiona un solo hilo, no hay peligro.
         EvaporarFeromonas();
