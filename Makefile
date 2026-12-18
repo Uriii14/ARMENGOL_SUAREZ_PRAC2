@@ -1,7 +1,7 @@
 CC = gcc
 LD = gcc
-CFLAGS = -g -O3 -pg -Wall -pedantic -c
-LDFLAGS = -O3 -pg -o
+CFLAGS = -g -O3 -Wall -pedantic -c
+LDFLAGS = -O3 -o
 
 # libraries
 LIBS = -L. -lm -pthread

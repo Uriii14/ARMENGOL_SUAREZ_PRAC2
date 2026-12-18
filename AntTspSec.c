@@ -110,7 +110,7 @@ int main(int argc, char **argv)
         EvaporarFeromonas();
 
         // Se depositan nuevas feromonas asociadas con los nuevos caminos/soluciones.
-        DepositarFeromonas();
+        DepositarFeromonas(0, NHormigas);
 
         if(Iteracion % 100 == 0 || Iteracion == 1) {
             printf("\rIter %d Mejor Camino ==>  %.1f.                                                                                   ",Iteracion, MejorHormiga.Longitud);

@@ -170,9 +170,9 @@ void EvaporarFeromonas(void)
 /* Cada hormiga refuerza las aristas utilizadas en su solución. Las rutas más cortas depositan
    más cantidad de feromona. */
 
-void DepositarFeromonas(void)
+void DepositarFeromonas(int inicio, int fin)
 {
-    for(int k=0; k<NHormigas; k++)
+    for(int k = inicio; k < fin; k++)
     {
         double contribution = DQ / Hormigas[k].Longitud;
 

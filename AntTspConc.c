@@ -22,9 +22,12 @@ int NThreads = 1;
 
 // Protección de MejorHormiga (etapa C)
 pthread_mutex_t MutexMejor = PTHREAD_MUTEX_INITIALIZER;
+// Protección de la modificacion resultante del Depósito de feromonas
+pthread_mutex_t MutexFeromonas = PTHREAD_MUTEX_INITIALIZER;
 // Barreras entre fases. Para todos los hilos y el main.
 pthread_barrier_t BarreraConstruido;
 pthread_barrier_t BarreraEvaporacion;
+pthread_barrier_t BarreraDeposito;
 
 // Parametros que recibe cada hilo: id y hormigas que le corresponden
 typedef struct {
@@ -66,9 +69,9 @@ void *FuncionHilo(void *arg){                   // Para crear pthreads necesitam
     // Se procesan todas las hormigas en cada iteración.
     // Para que se cumplan las condiciones de no peligro que exponemos deben respetarse los procesos.
     // Aquí es donde usamos las variables de condicion, para crear las siguientes barreras entre procesos:
-    // Que no se deposite hasta que todos hayan construido (B-E).
-    // Que no se evapore hasta que todos hayan dipositado (E-D).
-    // Que no se empieze otra vez hasta que se haya evaporado (D-A').
+    // Que no se evapore hasta que todos hayan construido (B-D).
+    // Que no se deposite hasta que se haya evaporado (D-E).
+    // Que no se empiece otra vez hasta que todos hayan depositado (E-A').
     for(int iter=1; iter <= NIteraciones; iter++){
         for(int k = param->inicio; k<param->fin; k++){
     
@@ -93,6 +96,15 @@ void *FuncionHilo(void *arg){                   // Para crear pthreads necesitam
 
         pthread_barrier_wait(&BarreraConstruido);   // Avisamos de que hemos construido todo
         pthread_barrier_wait(&BarreraEvaporacion);    // Esperamos a que el main actualice las feromonas
+
+        // E. Se depositan nuevas feromonas asociadas con los nuevos caminos/soluciones.
+        // Todos los hilos escriben en MatrizFeromonas, hay peligro de concurrencia. Usaremos Mutex.
+        pthread_mutex_lock(&MutexFeromonas);
+        DepositarFeromonas(param->inicio, param->fin);
+        pthread_mutex_unlock(&MutexFeromonas);
+
+        pthread_barrier_wait(&BarreraDeposito);
+
     }
     return NULL;
 }
@@ -186,7 +198,8 @@ int main(int argc, char **argv)
     // Preparamos todo ANTES de crear los hilos.
     MejorHormiga.Longitud = 1e30;
     if( pthread_barrier_init(&BarreraConstruido, NULL, NThreads+1) != 0 ||
-        pthread_barrier_init(&BarreraEvaporacion, NULL, NThreads+1) != 0){
+        pthread_barrier_init(&BarreraEvaporacion, NULL, NThreads+1) != 0 ||
+        pthread_barrier_init(&BarreraDeposito, NULL, NThreads) != 0){       // Inicializada en NThreads ya que el main no participa.
         fprintf(stderr, "MAIN: Error al inicializar las barreras.\n");
         exit(8);
     }
@@ -220,16 +233,14 @@ int main(int argc, char **argv)
         // D. Se evaporan las feromonas. Lo gestiona un solo hilo, no hay peligro.
         EvaporarFeromonas();
 
-        // E. Se depositan nuevas feromonas asociadas con los nuevos caminos/soluciones.
-        // Todos los hilos escriben en MatrizFeromonas, hay peligro de concurrencia. Usaremos Mutex.
-        DepositarFeromonas();
-
         if(Iteracion % 100 == 0 || Iteracion == 1) {
             printf("\rIter %d Mejor Camino ==>  %.1f.                                                                                   ",Iteracion, MejorHormiga.Longitud);
             //MostrarHormiga(&MejorHormiga);
         }
 
-        pthread_barrier_wait(&BarreraEvaporacion);    // Todos los hilos han terminado, listos para la siguiente.
+        pthread_barrier_wait(&BarreraEvaporacion);  // Evaporacion completada, listos para lanzar hilos para depósito.
+        
+        // Aquí no hace falta la BarreraDepósito ya que el main no espera, pues no participa en el depósito.
     }
 
     // Esperamos a que esten todos (join).
