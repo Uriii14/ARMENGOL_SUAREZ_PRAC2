@@ -314,7 +314,25 @@ int main(int argc, char **argv)
         fprintf(f,"\n[TSP] Tiempo requerido solventar TSP con %d ciudades: %05.6f secs con %d hormigas, %d Threads y %d iteraciones.\n", NCiudades, tiempo_total, NHormigas, NThreads, Iteracion-1);
         fprintf(f,"      Mejor solución encontrada con longitud %.1f:",MejorHormiga.Longitud);
         MostrarHormigaFichero(&MejorHormiga, f);
+        fclose(f);      // Cerramos el fichero de salida.
     }
+
+    // Liberamos toda la memoria reservada.
+    free(Hormigas);
+    free(Parametros);
+    free(Tids);
+    LiberarMatrizDistancias(MatrizDistancias);
+    LiberarMatrizDistancias(MatrizFeromonas);
+
+    // Destrucción de los mecanismos de sincronizacion.
+    pthread_barrier_destroy(&BarreraDeposito);
+    pthread_cond_destroy(&CondConstruido);
+    pthread_cond_destroy(&CondEvaporacion);
+
+    pthread_mutex_destroy(&MutexMejor);
+    pthread_mutex_destroy(&MutexConstruido);
+    pthread_mutex_destroy(&MutexEvaporacion);
+    pthread_mutex_destroy(&MutexFeromonas);
 
     return 0;
 }

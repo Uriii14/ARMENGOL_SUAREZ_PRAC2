@@ -59,6 +59,8 @@ void LeerMatriz (char *fic_ciudades)
         printf ("\n");
     }
     printf ("-------------------------------------------------------------\n");
+
+    fclose(fp);
 }
 
 
