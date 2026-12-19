@@ -70,10 +70,18 @@ void RepartirHormigas(TParamHilo *parametros, int nHilos, int nHormigas){
     }
 }
 
+// Manejador de cancelacion para que si un hilo se cancela mientras tiene el mutex, lo libere.
+void LiberarMutex(void *mutex){
+    pthread_mutex_unlock((pthread_mutex_t *) mutex);
+}
+
 // Funcion que ejecuta cada hilo, que recibe un puntero a su TParamHilo.
 void *FuncionHilo(void *arg){                   // Para crear pthreads necesitamos un puntero generico
     TParamHilo *param = (TParamHilo *) arg;     // Aqui lo convertimos a un TParamHilo otra vez.
     unsigned int semilla_hilo = param->semilla;  // Copia local para que cada hilo modifique la suya
+    // Desactivamos la cancelacion, porque no queremos que un hilo se cancele en un mal momento.
+    // Solo la permitiremos mientras esperamos la evaporacion.
+    pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, NULL);
     
     // Se procesan todas las hormigas en cada iteración.
     // Para que se cumplan las condiciones de no peligro que exponemos deben respetarse los procesos.
@@ -117,11 +125,16 @@ void *FuncionHilo(void *arg){                   // Para crear pthreads necesitam
         // pthread_barrier_wait(&BarreraEvaporacion);    // Esperamos a que el main actualice las feromonas
         // Ahora con variable de condición. En este caso los hilos esperan con while a que el main termine.
         pthread_mutex_lock(&MutexEvaporacion);
+        pthread_cleanup_push(LiberarMutex, &MutexEvaporacion);  // Indica que si cancelan aquí, que libere el mutex antes de terminar.
+        pthread_setcancelstate(PTHREAD_CANCEL_ENABLE, NULL);    // Unico punto de seguridad para cancelar.
+
         // Si el main esta por detras mia, IE < iter, espero. Se rompe cuando el main termina porque entonces IE=iter y sale del while.
         while(IteracionEvaporada < iter){   
             pthread_cond_wait(&CondEvaporacion, &MutexEvaporacion); // Duerme esperando CondEvaporacion y libera MutexEvaporacion.
         }
-        pthread_mutex_unlock(&MutexEvaporacion);
+        pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, NULL);   // Ya no es seguro cancelar, desactivamos.
+        pthread_cleanup_pop(1);     // El push decia al hilo que liberara el mutex, pthread_mutex_unlock.
+                                    // Al hacer pop(1) hacemos caso a la indiciacion. pop(0) la ignoraria.
 
         // E. Se depositan nuevas feromonas asociadas con los nuevos caminos/soluciones.
         // Todos los hilos escriben en MatrizFeromonas, hay peligro de concurrencia. Usaremos Mutex.
@@ -246,6 +259,9 @@ int main(int argc, char **argv)
             // Cancelamos los hilos que ya se habian creado.
             for (int i=0; i<hilo; i++)
                 pthread_cancel(Tids[i]);
+            for( int i = 0; i < hilo; i++){
+                pthread_join(Tids[i], NULL);    // Cancel solo deja la peticion, con join esperamos a que todos acaben y la cumplan.
+            }
             exit(6);    // Retornaremos exit 6 si hay error en crear hilos.
         }
     }
