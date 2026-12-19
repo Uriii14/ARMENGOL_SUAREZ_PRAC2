@@ -17,6 +17,7 @@ Grau Informàtica
 
 // Variables globales compartidas por los hilos
 TAnt MejorHormiga;
+int numMejorHormiga;    // Numero de la hormiga de la mejor solución, para el desempate.
 int NIteraciones = DN_ITERACIONES;
 int NThreads = 1;
 
@@ -93,8 +94,10 @@ void *FuncionHilo(void *arg){                   // Para crear pthreads necesitam
             // C. Se actualiza la mejor solución. Hay peligro, todas los hilos escriben sobre MejorHormiga.
             // Usaremos Mutex, que actualizara de 1 en 1.
             pthread_mutex_lock(&MutexMejor);    // Activamos Mutex
-            if(Hormigas[k].Longitud < MejorHormiga.Longitud) {
+            if( Hormigas[k].Longitud < MejorHormiga.Longitud ||
+                ( Hormigas[k].Longitud == MejorHormiga.Longitud && k < numMejorHormiga )) {     // Empate
                 memcpy(&MejorHormiga,&(Hormigas[k]),sizeof(TAnt));
+                numMejorHormiga = k;        // Actualizamos el numero de la mejor.
                 printf("\nIter %d Mejor -> ",iter);
                 MostrarHormiga(&MejorHormiga);
                 printf("\n");
@@ -220,6 +223,7 @@ int main(int argc, char **argv)
     }
     // Preparamos todo ANTES de crear los hilos.
     MejorHormiga.Longitud = 1e30;
+    numMejorHormiga = NHormigas;    // Inicializamos a un valor que no puede llegar ninguna, ya que van de 0 a NHormigas-1.
     if( 
         // pthread_barrier_init(&BarreraConstruido, NULL, NThreads+1) != 0 ||       AHORA ES VARIABLE DE CONDICION.
         // pthread_barrier_init(&BarreraEvaporacion, NULL, NThreads+1) != 0 ||      AHORA ES VARIABLE DE CONDICION.
